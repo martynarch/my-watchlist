@@ -165,6 +165,7 @@ function setHighlightedTitle(el,title,query){
 function render(){
   var tabs=$("tabs");tabs.innerHTML="";
   $("sortMenu").querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-s")===sortMode);});
+  $("statusFilter").options[1].text="Ongoing ("+items.filter(function(i){return i.status==="Watching";}).length+")";
   $("statusFilter").value=filter;
   ["All","Anime","Manga","Manhwa"].forEach(function(t){var b=document.createElement("button");b.className="tab"+(t===typeFilter?" on":"");b.textContent=t;b.onclick=function(){typeFilter=t;render();};tabs.appendChild(b);});
   var done=items.filter(function(i){return i.status==="Done";}).length;
