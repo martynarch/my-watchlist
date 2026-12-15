@@ -146,12 +146,13 @@ function render(){
   $("count").textContent=items.length+" titles · "+done+" finished";
   var q=$("search").value.trim().toLowerCase();
   var list=$("list");list.innerHTML="";
-  var shown=items.filter(function(i){return (filter==="All"||i.status===filter)&&(!q||i.title.toLowerCase().indexOf(q)>-1);});
-  if(sortMode==="az"){shown.sort(function(a,b){return a.title.localeCompare(b.title,undefined,{sensitivity:"base"});});}else{shown.sort(function(a,b){var d=(b.ts||0)-(a.ts||0);if(d)return d;return items.indexOf(b)-items.indexOf(a);});}
+  var ordered=items.slice();
+  if(sortMode==="az"){ordered.sort(function(a,b){return a.title.localeCompare(b.title,undefined,{sensitivity:"base"});});}else{ordered.sort(function(a,b){var d=(b.ts||0)-(a.ts||0);if(d)return d;return items.indexOf(b)-items.indexOf(a);});}
+  var shown=ordered.filter(function(i){return (filter==="All"||i.status===filter)&&(!q||i.title.toLowerCase().indexOf(q)>-1);});
   if(!shown.length){list.innerHTML='<div class="empty">'+(q?'Not in your list yet. Add it above.':'Nothing here yet. Add your first title above.')+'</div>';return;}
   shown.forEach(function(i,idx){
     var row=document.createElement("div");row.className="item";
-    row.innerHTML='<div class="poster"></div><div class="info"><div class="top"><div class="name"><span class="num">'+(idx+1)+'.</span> <span class="titleText"></span></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
+    row.innerHTML='<div class="poster"></div><div class="info"><div class="top"><div class="name"><span class="num">'+(ordered.indexOf(i)+1)+'.</span> <span class="titleText"></span></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
     setHighlightedTitle(row.querySelector(".titleText"),i.title,q);
     var chips=document.createElement("div");chips.className="chips";
     STATUSES.forEach(function(s){
