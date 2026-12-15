@@ -80,13 +80,25 @@ h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
 #gate{display:none;text-align:center;padding:64px 16px;color:var(--muted)}
 body.locked #gate{display:block}
 body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{display:none}
+.headtools{flex-wrap:nowrap}
+.acct{position:relative}
+.avatar{position:relative;width:46px;height:46px;padding:0;border-radius:50%;border:1px solid var(--line);overflow:hidden;display:grid;place-items:center;color:#fff;font-weight:700;font-size:1.1rem;background:linear-gradient(135deg,hsl(var(--h,200) 38% 48%),hsl(calc(var(--h,200) + 35) 40% 34%))}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.acctmenu{position:absolute;right:0;top:56px;z-index:40;width:250px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.acctname{font-weight:700;font-size:1rem;overflow-wrap:anywhere}
+.acctmail{color:var(--muted);font-size:.8rem;margin-top:2px;overflow-wrap:anywhere}
+.acctsync{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted);margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+.acctsync::before{content:"";width:8px;height:8px;border-radius:50%;background:#5bbf8a;flex:none}
+.acctsync[data-k="busy"]::before{background:#d9a441}
+.acctsync[data-k="err"]::before{background:#e5646b}
+.signout{width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:transparent}
 </style>
 </head>
 <body class="locked">
 <main>
 <header class="head">
 <div><h1>My Watchlist</h1><p class="sub" id="count"></p></div>
-<div class="headtools"><button id="cloudSignIn" class="cloudbtn" type="button">Sign in</button><button class="iconbtn" id="searchBtn" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button><span id="accountName" class="accountname"></span><span id="cloudStatus" class="cloudstatus" role="status">Sync is off until you sign in.</span></div>
+<div class="headtools"><button class="iconbtn" id="searchBtn" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button><button id="cloudSignIn" class="cloudbtn" type="button">Sign in</button><div class="acct" id="acct" hidden><button id="avatarBtn" class="avatar" type="button" aria-label="Account menu"><span id="avatarInit"></span><img id="avatarImg" alt="" referrerpolicy="no-referrer" hidden></button><div class="acctmenu" id="acctMenu" hidden><div class="acctname" id="accountName"></div><div class="acctmail" id="accountEmail"></div><div class="acctsync" id="cloudStatus" role="status"></div><button id="signOutBtn" class="signout" type="button">Sign out</button></div></div></div>
 </header>
 <div id="app">
 <div class="searchbar" id="searchbar" hidden>
@@ -102,7 +114,7 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 <div id="list"></div>
 <div class="backup"><button id="exportBtn" type="button">Export backup</button><button id="importBtn" type="button">Import backup</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
 </div>
-<section id="gate"><p>Sign in with your Google account to see your watchlist.</p></section>
+<section id="gate"><p id="gateMsg">Sign in with your Google account to see your watchlist.</p></section>
 </main>
 <button class="topbtn" id="topBtn" aria-label="Back to top" title="Back to top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 <script>
@@ -184,15 +196,25 @@ import {getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOu
 import {getFirestore, doc, getDoc, setDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyDqyDEsTz_0Vn3S353HAC41FAcXlBDVPaU',authDomain:'watchlist-bbeec.firebaseapp.com',projectId:'watchlist-bbeec',storageBucket:'watchlist-bbeec.firebasestorage.app',messagingSenderId:'260825326632',appId:'1:260825326632:web:d03ad52d5e3ba7e3ecc11d'};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-const btn=document.getElementById('cloudSignIn'),status=document.getElementById('cloudStatus'),accountName=document.getElementById('accountName');let uid=null,writeTimer=null;
-window.watchlistCloudSave=(items)=>{if(!uid)return;clearTimeout(writeTimer);writeTimer=setTimeout(async()=>{try{await setDoc(doc(db,'watchlists',uid),{items,updatedAt:Date.now()});status.textContent='Synced to your account.';}catch(e){status.textContent='Sync failed. Check Firestore rules and connection.';console.error(e);}},350);};
-btn.onclick=async()=>{try{if(auth.currentUser)await signOut(auth);else await signInWithPopup(auth,new GoogleAuthProvider());}catch(e){status.textContent='Sign-in failed: '+e.message;}};
+const $$=id=>document.getElementById(id);
+const btn=$$('cloudSignIn'),acct=$$('acct'),avBtn=$$('avatarBtn'),avImg=$$('avatarImg'),avInit=$$('avatarInit'),menu=$$('acctMenu'),nameEl=$$('accountName'),mailEl=$$('accountEmail'),status=$$('cloudStatus'),outBtn=$$('signOutBtn'),gateMsg=$$('gateMsg');
+let uid=null,writeTimer=null;
+const GATE='Sign in with your Google account to see your watchlist.';
+const setStatus=(t,k)=>{status.textContent=t;status.dataset.k=k||'';};
+window.watchlistCloudSave=(items)=>{if(!uid)return;clearTimeout(writeTimer);setStatus('Saving…','busy');writeTimer=setTimeout(async()=>{try{await setDoc(doc(db,'watchlists',uid),{items,updatedAt:Date.now()});setStatus('Synced to your account','ok');}catch(e){setStatus('Sync failed. Check your connection.','err');console.error(e);}},350);};
+btn.onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(e){gateMsg.textContent='Sign-in failed: '+e.message;}};
+outBtn.onclick=async()=>{menu.hidden=true;try{await signOut(auth);}catch(e){console.error(e);}};
+avBtn.onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;};
+document.addEventListener('click',e=>{if(!acct.contains(e.target))menu.hidden=true;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;});
+avImg.onerror=()=>{avImg.hidden=true;};
+function paint(user){const n=(user.displayName||user.email||'?').trim();let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;avBtn.style.setProperty('--h',h);avInit.textContent=(Array.from(n)[0]||'?').toUpperCase();nameEl.textContent=user.displayName||user.email||'';mailEl.textContent=user.displayName?(user.email||''):'';if(user.photoURL){avImg.src=user.photoURL;avImg.hidden=false;}else{avImg.removeAttribute('src');avImg.hidden=true;}}
 onAuthStateChanged(auth,async user=>{
-uid=null;clearTimeout(writeTimer);
-if(!user){window.items=[];try{localStorage.removeItem('watchlist-v1');localStorage.removeItem('watchlist-seed-v1');}catch(e){}document.body.classList.add('locked');btn.textContent='Sign in';accountName.textContent='';status.textContent='';window.render();return;}
-document.body.classList.add('locked');btn.textContent='Sign out';accountName.textContent=user.displayName||user.email||'';status.textContent='Loading your list…';
-try{const snap=await getDoc(doc(db,'watchlists',user.uid));window.items=(snap.exists()&&Array.isArray(snap.data().items))?snap.data().items:[];uid=user.uid;window.render();document.body.classList.remove('locked');status.textContent='Synced to your account.';}
-catch(e){window.items=[];status.textContent='This account cannot open the list. Sign out and use the right one.';console.error(e);}
+uid=null;clearTimeout(writeTimer);menu.hidden=true;document.body.classList.add('locked');
+if(!user){window.items=[];try{localStorage.removeItem('watchlist-v1');localStorage.removeItem('watchlist-seed-v1');}catch(e){}acct.hidden=true;btn.hidden=false;gateMsg.textContent=GATE;setStatus('');window.render();return;}
+btn.hidden=true;acct.hidden=false;paint(user);setStatus('Loading your list…','busy');gateMsg.textContent='Loading your list…';
+try{const snap=await getDoc(doc(db,'watchlists',user.uid));window.items=(snap.exists()&&Array.isArray(snap.data().items))?snap.data().items:[];uid=user.uid;window.render();document.body.classList.remove('locked');setStatus('Synced to your account','ok');}
+catch(e){window.items=[];setStatus('No access','err');gateMsg.textContent='This account cannot open the list. Open the account menu, sign out, and use the right account.';console.error(e);}
 });
 </script>
 </body>
