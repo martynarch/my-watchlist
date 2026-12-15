@@ -53,6 +53,7 @@ h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
 .tabs{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0}
 .tabrow{display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .sortwrap{position:relative;flex:none}
+.status-select{height:38px;max-width:112px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-size:.78rem}
 .sortbtn{width:38px;height:38px;border-radius:12px;box-shadow:none}
 .sortmenu{position:absolute;right:0;top:44px;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;min-width:130px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .sortmenu button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:8px}
@@ -135,8 +136,8 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 <div class="seg" id="types"><button class="on" data-t="Anime">Anime</button><button data-t="Manga">Manga</button><button data-t="Manhwa">Manhwa</button></div>
 <div class="addrow"><input id="title" placeholder="Add a title…" maxlength="80"><button class="btn" id="addBtn"><span class="plus">+</span>Add</button></div><div id="posterResults" class="poster-results" hidden aria-live="polite"></div>
 </section>
-<div class="tabrow"><div class="tabs" id="tabs"></div><div class="sortwrap"><button class="iconbtn sortbtn" id="sortBtn" aria-label="Sort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="sortmenu" id="sortMenu" hidden><button data-s="recent">Recents</button><button data-s="az">A-Z</button></div></div></div>
-<div class="tabrow type-tabrow"><div class="tabs" id="typeTabs" aria-label="Filter by type"></div></div><div id="list"></div>
+<div class="tabrow"><div class="tabs" id="tabs" aria-label="Filter by type"></div><select id="statusFilter" class="status-select" aria-label="Filter by status"><option value="All">All status</option><option value="Watching">Ongoing</option><option value="Done">Done</option></select><div class="sortwrap"><button class="iconbtn sortbtn" id="sortBtn" aria-label="Sort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="sortmenu" id="sortMenu" hidden><button data-s="recent">Recents</button><button data-s="az">A-Z</button></div></div></div>
+<div id="list"></div>
 <div class="backup"><button id="findPostersBtn" type="button">Find missing posters</button><button id="exportBtn" type="button">Export backup</button><button id="importBtn" type="button">Import backup</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
 </div>
 <section id="gate"><p id="gateMsg">Sign in with your Google account to see your watchlist.</p></section>
@@ -164,12 +165,8 @@ function setHighlightedTitle(el,title,query){
 function render(){
   var tabs=$("tabs");tabs.innerHTML="";
   $("sortMenu").querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-s")===sortMode);});
-  ["All"].concat(STATUSES).forEach(function(t){
-    var b=document.createElement("button");b.className="tab"+(t===filter?" on":"");if(t!=="All")b.setAttribute("data-status",t);b.textContent=t==="Watching"?lbl(t)+" ("+items.filter(function(i){return i.status==="Watching";}).length+")":lbl(t);
-    b.onclick=function(){filter=t;render();};tabs.appendChild(b);
-  });
-  var typeTabs=$("typeTabs");typeTabs.innerHTML="";
-  ["All","Anime","Manga","Manhwa"].forEach(function(t){var b=document.createElement("button");b.className="tab"+(t===typeFilter?" on":"");b.textContent=t;b.onclick=function(){typeFilter=t;render();};typeTabs.appendChild(b);});
+  $("statusFilter").value=filter;
+  ["All","Anime","Manga","Manhwa"].forEach(function(t){var b=document.createElement("button");b.className="tab"+(t===typeFilter?" on":"");b.textContent=t;b.onclick=function(){typeFilter=t;render();};tabs.appendChild(b);});
   var done=items.filter(function(i){return i.status==="Done";}).length;
   $("count").textContent=items.length+" titles · "+done+" finished";
   var q=$("search").value.trim().toLowerCase();
@@ -251,6 +248,7 @@ $("title").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventD
 $("searchBtn").onclick=function(){if($("searchbar").hidden)openSearch();else closeSearch();};
 $("clearBtn").onclick=closeSearch;
 $("search").addEventListener("input",render);
+$("statusFilter").onchange=function(){filter=this.value;render();};
 $("sortBtn").onclick=function(e){e.stopPropagation();$("sortMenu").hidden=!$("sortMenu").hidden;};
 $("sortMenu").querySelectorAll("button").forEach(function(b){b.onclick=function(){sortMode=b.getAttribute("data-s");$("sortMenu").hidden=true;render();};});
 document.addEventListener("click",function(){$("sortMenu").hidden=true;});
