@@ -39,6 +39,13 @@ h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
 .seg button[data-t="Manga"].on{background:#30453a;color:#a8d0b7}
 .seg button[data-t="Manhwa"].on{background:#4b4228;color:#e4cf83}
 .addrow{display:flex;gap:8px}
+.poster-results{margin-top:10px;display:grid;gap:8px}
+.poster-result{display:flex;align-items:center;gap:10px;width:100%;padding:7px;background:var(--bg);border:1px solid var(--line);border-radius:12px;text-align:left}
+.poster-result img{width:42px;height:60px;object-fit:cover;border-radius:6px;background:var(--card);flex:none}
+.poster-result span{font-size:.85rem}
+.poster-result small{display:block;color:var(--muted);font-size:.72rem}
+.poster-actions{display:flex;gap:8px;flex-wrap:wrap}
+.poster-actions button{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:.8rem}
 .addrow input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none}
 .addrow input:focus{border-color:var(--accent)}
 .btn{background:var(--accent);color:var(--accent-t);border:0;border-radius:12px;padding:0 18px;font-weight:700;display:flex;align-items:center;gap:7px}
@@ -109,7 +116,7 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 </div>
 <section class="addcard">
 <div class="seg" id="types"><button class="on" data-t="Anime">Anime</button><button data-t="Manga">Manga</button><button data-t="Manhwa">Manhwa</button></div>
-<div class="addrow"><input id="title" placeholder="Add a title…" maxlength="80"><button class="btn" id="addBtn"><span class="plus">+</span>Add</button></div>
+<div class="addrow"><input id="title" placeholder="Add a title…" maxlength="80"><button class="btn" id="addBtn"><span class="plus">+</span>Add</button></div><div id="posterResults" class="poster-results" hidden aria-live="polite"></div>
 </section>
 <div class="tabrow"><div class="tabs" id="tabs"></div><div class="sortwrap"><button class="iconbtn sortbtn" id="sortBtn" aria-label="Sort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="sortmenu" id="sortMenu" hidden><button data-s="recent">Recents</button><button data-s="az">A-Z</button></div></div></div>
 <div id="list"></div>
@@ -176,15 +183,34 @@ function render(){
 }
 function openSearch(){$("searchbar").hidden=false;$("searchBtn").classList.add("on");$("search").focus();}
 function closeSearch(){$("search").value="";$("searchbar").hidden=true;$("searchBtn").classList.remove("on");render();}
-function add(){
-  var t=$("title");var v=t.value.trim();if(!v)return;
-  var dup=items.some(function(x){return x.title.toLowerCase()===v.toLowerCase();});
-  if(dup){t.value="";openSearch();$("search").value=v;render();return;}
-  items.unshift({title:v,type:currentType,status:"Plan",ts:Date.now()});
-  t.value="";save();render();
+var posterRequest=0;
+function addWithPoster(title,poster){
+  var dup=items.some(function(x){return x.title.toLowerCase()===title.toLowerCase();});
+  if(dup){$("title").value="";$("posterResults").hidden=true;openSearch();$("search").value=title;render();return;}
+  items.unshift({title:title,type:currentType,status:"Plan",ts:Date.now(),poster:poster||""});
+  $("title").value="";$("posterResults").hidden=true;$("posterResults").innerHTML="";save();render();
+}
+async function add(){
+  var title=$("title").value.trim();if(!title)return;
+  var box=$("posterResults"),request=++posterRequest,format=currentType==="Anime"?"ANIME":"MANGA";
+  box.hidden=false;box.innerHTML="<div class=\"empty\">Looking for matching covers…</div>";
+  try{
+    var response=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"query ($search: String, $type: MediaType) { Page(perPage: 5) { media(search: $search, type: $type) { id title { romaji english native } coverImage { large } format } } }",variables:{search:title,type:format}})});
+    if(!response.ok)throw new Error("Catalog request failed");
+    var data=await response.json();if(request!==posterRequest)return;
+    var results=data.data.Page.media.filter(function(x){return x.coverImage&&x.coverImage.large;});box.innerHTML="";
+    if(!results.length){box.innerHTML="<div class=\"empty\">No covers found. You can still add the title without a poster.</div>";}
+    results.forEach(function(result){
+      var button=document.createElement("button");button.type="button";button.className="poster-result";
+      var img=document.createElement("img");img.src=result.coverImage.large;img.alt="";img.loading="lazy";
+      var label=document.createElement("span"),titleEl=document.createElement("span"),sub=document.createElement("small");titleEl.textContent=result.title.english||result.title.romaji||result.title.native||title;sub.textContent=(result.format||currentType)+" · Use this cover";label.appendChild(titleEl);label.appendChild(sub);button.appendChild(img);button.appendChild(label);
+      button.onclick=function(){addWithPoster(title,result.coverImage.large);};box.appendChild(button);
+    });
+    var actions=document.createElement("div");actions.className="poster-actions";var plain=document.createElement("button"),cancel=document.createElement("button");plain.type=cancel.type="button";plain.textContent="Add without poster";cancel.textContent="Cancel";plain.onclick=function(){addWithPoster(title,"");};cancel.onclick=function(){box.hidden=true;box.innerHTML="";};actions.appendChild(plain);actions.appendChild(cancel);box.appendChild(actions);
+  }catch(error){if(request!==posterRequest)return;box.innerHTML="";var msg=document.createElement("div");msg.className="empty";msg.textContent="Couldn’t reach the poster catalog. You can add it without a poster.";box.appendChild(msg);var plain=document.createElement("button");plain.type="button";plain.textContent="Add without poster";plain.onclick=function(){addWithPoster(title,"");};box.appendChild(plain);}
 }
 $("addBtn").onclick=add;
-$("title").addEventListener("keydown",function(e){if(e.key==="Enter")add();});
+$("title").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();add();}});
 $("searchBtn").onclick=function(){if($("searchbar").hidden)openSearch();else closeSearch();};
 $("clearBtn").onclick=closeSearch;
 $("search").addEventListener("input",render);
