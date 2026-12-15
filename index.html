@@ -120,7 +120,7 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 </section>
 <div class="tabrow"><div class="tabs" id="tabs"></div><div class="sortwrap"><button class="iconbtn sortbtn" id="sortBtn" aria-label="Sort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="sortmenu" id="sortMenu" hidden><button data-s="recent">Recents</button><button data-s="az">A-Z</button></div></div></div>
 <div id="list"></div>
-<div class="backup"><button id="exportBtn" type="button">Export backup</button><button id="importBtn" type="button">Import backup</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
+<div class="backup"><button id="findPostersBtn" type="button">Find missing posters</button><button id="exportBtn" type="button">Export backup</button><button id="importBtn" type="button">Import backup</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
 </div>
 <section id="gate"><p id="gateMsg">Sign in with your Google account to see your watchlist.</p></section>
 </main>
@@ -224,6 +224,26 @@ function updateTopBtn(){topBtn.classList.toggle("show",window.scrollY>320);}
 window.addEventListener("scroll",updateTopBtn,{passive:true});
 topBtn.onclick=function(){window.scrollTo({top:0,behavior:"smooth"});};
 updateTopBtn();
+function normalizeTitle(value){return (value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+$("findPostersBtn").onclick=async function(){
+  var button=this,missing=items.filter(function(i){return !i.poster;});
+  if(!missing.length){alert("Every title already has a poster.");return;}
+  button.disabled=true;var added=0,checked=0;
+  try{
+    for(var i of missing){
+      button.textContent="Finding posters… "+checked+"/"+missing.length;
+      var format=i.type==="Anime"?"ANIME":"MANGA";
+      try{
+        var response=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"query ($search: String, $type: MediaType) { Page(perPage: 10) { media(search: $search, type: $type) { title { romaji english native } coverImage { large } } } }",variables:{search:i.title,type:format}})});
+        if(response.ok){var payload=await response.json(),wanted=normalizeTitle(i.title);var match=payload.data.Page.media.find(function(m){return m.coverImage&&m.coverImage.large&&[m.title.romaji,m.title.english,m.title.native].some(function(t){return normalizeTitle(t)===wanted;});});if(match){i.poster=match.coverImage.large;added++;}}
+      }catch(e){console.warn("Poster lookup failed for one title",e);}
+      checked++;
+      if(checked%10===0){save();render();}
+      await new Promise(function(resolve){setTimeout(resolve,350);});
+    }
+  }finally{save();render();button.disabled=false;button.textContent="Find missing posters";}
+  alert("Added posters to "+added+" of "+missing.length+" titles with exact catalog title matches. You can run this again later for titles that were not matched.");
+};
 $("exportBtn").onclick=function(){var blob=new Blob([JSON.stringify({version:1,items:items},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="my-watchlist-backup.json";a.click();URL.revokeObjectURL(a.href);};
 $("importBtn").onclick=function(){$("importFile").click();};
 $("importFile").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);var next=Array.isArray(d)?d:d.items;if(!Array.isArray(next)||!next.every(function(x){return x&&typeof x.title==="string"&&["Anime","Manga","Manhwa"].indexOf(x.type)>-1&&["Plan","Watching","Done"].indexOf(x.status)>-1;}))throw new Error("invalid");if(!confirm("Replace your watchlist with the backup containing "+next.length+" titles?"))return;items=next;save();render();alert("Backup imported.");}catch(e){alert("That file doesn't look like a valid watchlist backup.");}};r.readAsText(f);this.value="";};
