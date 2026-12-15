@@ -58,6 +58,7 @@ h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
 .poster{flex:none;width:60px;height:86px;border-radius:10px;border:1px dashed var(--line);background:var(--bg) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.65rem;color:var(--muted);cursor:pointer}
 .info{flex:1;min-width:0}
 .name{font-weight:700;overflow-wrap:anywhere}
+.name mark{background:#f3d36a;color:#202327;border-radius:3px;padding:0 .04em}
 .num{color:var(--accent);font-weight:800;margin-right:2px}
 .type{display:inline-block;margin-top:2px;font-size:.72rem;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:999px;padding:1px 9px;font-weight:600}
 .chip[data-status="Done"].on{background:#9fcfc5;color:#174d47}
@@ -124,6 +125,16 @@ var items=[],sortMode="recent",filter="All",currentType="Anime",KEY="watchlist-v
 function save(){if(window.watchlistCloudSave)window.watchlistCloudSave(items);}
 function $(id){return document.getElementById(id);}
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+function setHighlightedTitle(el,title,query){
+  if(!query){el.appendChild(document.createTextNode(title));return;}
+  var lower=title.toLowerCase(),from=0,at;
+  while((at=lower.indexOf(query,from))!==-1){
+    el.appendChild(document.createTextNode(title.slice(from,at)));
+    var mark=document.createElement("mark");mark.textContent=title.slice(at,at+query.length);el.appendChild(mark);
+    from=at+query.length;
+  }
+  el.appendChild(document.createTextNode(title.slice(from)));
+}
 function render(){
   var tabs=$("tabs");tabs.innerHTML="";
   $("sortMenu").querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-s")===sortMode);});
@@ -140,7 +151,8 @@ function render(){
   if(!shown.length){list.innerHTML='<div class="empty">'+(q?'Not in your list yet. Add it above.':'Nothing here yet. Add your first title above.')+'</div>';return;}
   shown.forEach(function(i,idx){
     var row=document.createElement("div");row.className="item";
-    row.innerHTML='<div class="poster"></div><div class="info"><div class="top"><div class="name"><span class="num">'+(idx+1)+'.</span> '+esc(i.title)+'</div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
+    row.innerHTML='<div class="poster"></div><div class="info"><div class="top"><div class="name"><span class="num">'+(idx+1)+'.</span> <span class="titleText"></span></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
+    setHighlightedTitle(row.querySelector(".titleText"),i.title,q);
     var chips=document.createElement("div");chips.className="chips";
     STATUSES.forEach(function(s){
       var c=document.createElement("button");var on=(s===i.status);
