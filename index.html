@@ -62,13 +62,17 @@ h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
 .tab[data-status="Watching"].on{background:#8fb4df;border-color:#8fb4df;color:#1b3552}
 .tab[data-status="Done"].on{background:#9fcfc5;border-color:#9fcfc5;color:#174d47}
 .item{position:relative;display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
-.poster-wrap{flex:none;width:72px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.poster-wrap{flex:none;width:72px;display:flex;flex-direction:column;align-items:center}
 .poster{flex:none;width:60px;height:86px;border-radius:10px;border:1px dashed var(--line);background:var(--bg) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.65rem;color:var(--muted);cursor:pointer}
 .info{flex:1;min-width:0}
 .name{font-weight:700;overflow-wrap:anywhere}
 .name mark{background:#f3d36a;color:#202327;border-radius:3px;padding:0 .04em}
-.edit-title{border:0;background:transparent;color:var(--muted);font-size:.72rem;padding:2px 5px;vertical-align:middle}
-.poster-change{width:100%;padding:4px 2px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--muted);font-size:.62rem;white-space:nowrap}
+.edit-menu-wrap{position:absolute;right:10px;bottom:9px;z-index:5}
+.edit-menu-toggle{border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--muted);padding:5px 10px;font-size:.75rem}
+.edit-menu{position:absolute;right:0;bottom:36px;min-width:145px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:11px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.edit-menu[hidden]{display:none!important}
+.edit-menu button{display:block;width:100%;padding:9px 10px;text-align:left;border:0;border-radius:7px;background:transparent;color:var(--text);font-size:.8rem}
+.edit-menu button:hover{background:var(--bg)}
 .title-edit-input{width:100%;min-width:0;background:var(--bg);border:1px solid var(--accent);border-radius:7px;padding:4px 6px;color:var(--text);font:inherit;font-weight:700}
 .num{color:var(--accent);font-weight:800;margin-right:2px}
 .type{display:inline-block;margin-top:2px;font-size:.72rem;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:999px;padding:1px 9px;font-weight:600}
@@ -174,14 +178,20 @@ function render(){
   if(!shown.length){list.innerHTML='<div class="empty">'+(q?'Not in your list yet. Add it above.':'Nothing here yet. Add your first title above.')+'</div>';return;}
   shown.forEach(function(i,idx){
     var row=document.createElement("div");row.className="item";
-    row.innerHTML='<div class="poster-wrap"><div class="poster"></div><button type="button" class="poster-change">'+(i.poster?'Change poster':'Add poster')+'</button></div><div class="info"><div class="top"><div class="name"><span class="num">'+(ordered.indexOf(i)+1)+'.</span> <span class="titleText"></span> <button type="button" class="edit-title" aria-label="Edit title">Edit</button></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
-    setHighlightedTitle(row.querySelector(".titleText"),i.title,q);
-    row.querySelector(".edit-title").onclick=function(){
+    row.innerHTML='<div class="poster-wrap"><div class="poster"></div></div><div class="info"><div class="top"><div class="name"><span class="num">'+(ordered.indexOf(i)+1)+'.</span> <span class="titleText"></span></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
+    var editWrap=document.createElement("div");editWrap.className="edit-menu-wrap";
+    editWrap.innerHTML='<button type="button" class="edit-menu-toggle">Edit</button><div class="edit-menu" hidden><button type="button" class="rename-title">Edit name</button><button type="button" class="poster-action">'+(i.poster?'Change poster':'Add poster')+'</button></div>';
+    row.appendChild(editWrap);
+    editWrap.querySelector(".edit-menu-toggle").onclick=function(e){e.stopPropagation();var menu=editWrap.querySelector(".edit-menu");menu.hidden=!menu.hidden;};
+    editWrap.querySelector(".rename-title").onclick=function(){
+      editWrap.querySelector(".edit-menu").hidden=true;
       var name=row.querySelector(".name"),input=document.createElement("input");input.className="title-edit-input";input.value=i.title;input.maxLength=80;input.setAttribute("aria-label","Title name");
       var num=name.querySelector(".num");name.innerHTML="";name.appendChild(num);name.appendChild(input);input.focus();input.select();var finished=false;
       function finish(saveChange){if(finished)return;finished=true;var value=input.value.trim();if(saveChange&&value){i.title=value;save();}render();}
       input.onkeydown=function(e){if(e.key==="Enter")finish(true);if(e.key==="Escape")finish(false);};input.onblur=function(){finish(true);};
     };
+    editWrap.querySelector(".poster-action").onclick=function(){editWrap.querySelector(".edit-menu").hidden=true;inp.click();};
+    setHighlightedTitle(row.querySelector(".titleText"),i.title,q);
     var chips=document.createElement("div");chips.className="chips";
     STATUSES.forEach(function(s){
       var c=document.createElement("button");var on=(s===i.status);
@@ -196,13 +206,13 @@ function render(){
     var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.style.display="none";
     if(i.poster){p.style.backgroundImage='url('+i.poster+')';p.style.border='none';p.setAttribute("role","button");p.setAttribute("aria-label","View poster");}else{p.textContent="No poster";p.style.cursor="default";}
     p.onclick=function(){if(!i.poster)return;$("imageViewerImage").src=i.poster;$("imageViewer").hidden=false;};
-    row.querySelector(".poster-change").onclick=function(){inp.click();};
     inp.onchange=function(){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var img=new Image();img.onload=function(){var c=document.createElement("canvas");c.width=120;c.height=172;var x=c.getContext("2d");var s=Math.max(120/img.width,172/img.height);var w=img.width*s,h=img.height*s;x.drawImage(img,(120-w)/2,(172-h)/2,w,h);i.poster=c.toDataURL("image/jpeg",0.8);save();render();};img.src=r.result;};r.readAsDataURL(f);};
     var del=document.createElement("button");del.className="del";del.textContent="✕";del.setAttribute("aria-label","Delete");
     del.onclick=function(){items=items.filter(function(x){return x!==i;});save();render();};
     row.appendChild(inp);row.appendChild(del);list.appendChild(row);
   });
 }
+document.addEventListener("click",function(e){document.querySelectorAll(".edit-menu").forEach(function(menu){if(!menu.parentElement.contains(e.target))menu.hidden=true;});});
 $("imageViewerClose").onclick=function(){$("imageViewer").hidden=true;$("imageViewerImage").removeAttribute("src");};
 $("imageViewer").onclick=function(e){if(e.target===$("imageViewer"))$("imageViewerClose").click();};
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){$("imageViewer").hidden=true;$("imageViewerImage").removeAttribute("src");}});
