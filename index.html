@@ -136,7 +136,7 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 <div class="addrow"><input id="title" placeholder="Add a title…" maxlength="80"><button class="btn" id="addBtn"><span class="plus">+</span>Add</button></div><div id="posterResults" class="poster-results" hidden aria-live="polite"></div>
 </section>
 <div class="tabrow"><div class="tabs" id="tabs"></div><div class="sortwrap"><button class="iconbtn sortbtn" id="sortBtn" aria-label="Sort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><div class="sortmenu" id="sortMenu" hidden><button data-s="recent">Recents</button><button data-s="az">A-Z</button></div></div></div>
-<div id="list"></div>
+<div class="tabrow type-tabrow"><div class="tabs" id="typeTabs" aria-label="Filter by type"></div></div><div id="list"></div>
 <div class="backup"><button id="findPostersBtn" type="button">Find missing posters</button><button id="exportBtn" type="button">Export backup</button><button id="importBtn" type="button">Import backup</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
 </div>
 <section id="gate"><p id="gateMsg">Sign in with your Google account to see your watchlist.</p></section>
@@ -145,9 +145,9 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 <div class="notice" id="notice" role="status" hidden><p id="noticeText"></p><button type="button" id="noticeClose">Close</button></div>
 <button class="topbtn" id="topBtn" aria-label="Back to top" title="Back to top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 <script>
-var STATUSES=["Plan","Watching","Done"];
-function lbl(s){return s==="Plan"?"Not watched":s==="Watching"?"Ongoing":s;}
-var items=[],sortMode="recent",filter="All",currentType="Anime",KEY="watchlist-v1";
+var STATUSES=["Watching","Done"];
+function lbl(s){return s==="Watching"?"Ongoing":s;}
+var items=[],sortMode="recent",filter="All",typeFilter="All",currentType="Anime",KEY="watchlist-v1";
 function save(){if(window.watchlistCloudSave)window.watchlistCloudSave(items);}
 function $(id){return document.getElementById(id);}
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
@@ -168,13 +168,15 @@ function render(){
     var b=document.createElement("button");b.className="tab"+(t===filter?" on":"");if(t!=="All")b.setAttribute("data-status",t);b.textContent=t==="Watching"?lbl(t)+" ("+items.filter(function(i){return i.status==="Watching";}).length+")":lbl(t);
     b.onclick=function(){filter=t;render();};tabs.appendChild(b);
   });
+  var typeTabs=$("typeTabs");typeTabs.innerHTML="";
+  ["All","Anime","Manga","Manhwa"].forEach(function(t){var b=document.createElement("button");b.className="tab"+(t===typeFilter?" on":"");b.textContent=t;b.onclick=function(){typeFilter=t;render();};typeTabs.appendChild(b);});
   var done=items.filter(function(i){return i.status==="Done";}).length;
   $("count").textContent=items.length+" titles · "+done+" finished";
   var q=$("search").value.trim().toLowerCase();
   var list=$("list");list.innerHTML="";
   var ordered=items.slice();
   if(sortMode==="az"){ordered.sort(function(a,b){return a.title.localeCompare(b.title,undefined,{sensitivity:"base"});});}else{ordered.sort(function(a,b){var d=(b.ts||0)-(a.ts||0);if(d)return d;return items.indexOf(b)-items.indexOf(a);});}
-  var shown=ordered.filter(function(i){return (filter==="All"||i.status===filter)&&(!q||i.title.toLowerCase().indexOf(q)>-1);});
+  var shown=ordered.filter(function(i){return (filter==="All"||i.status===filter)&&(typeFilter==="All"||i.type===typeFilter)&&(!q||i.title.toLowerCase().indexOf(q)>-1);});
   if(!shown.length){list.innerHTML='<div class="empty">'+(q?'Not in your list yet. Add it above.':'Nothing here yet. Add your first title above.')+'</div>';return;}
   shown.forEach(function(i,idx){
     var row=document.createElement("div");row.className="item";
@@ -222,7 +224,7 @@ var posterRequest=0;
 function addWithPoster(title,poster){
   var dup=items.some(function(x){return x.title.toLowerCase()===title.toLowerCase();});
   if(dup){$("title").value="";$("posterResults").hidden=true;openSearch();$("search").value=title;render();return;}
-  items.unshift({title:title,type:currentType,status:"Plan",ts:Date.now(),poster:poster||""});
+  items.unshift({title:title,type:currentType,status:"Done",ts:Date.now(),poster:poster||""});
   $("title").value="";$("posterResults").hidden=true;$("posterResults").innerHTML="";save();render();
 }
 async function add(){
@@ -283,7 +285,7 @@ $("findPostersBtn").onclick=async function(){
 };
 $("exportBtn").onclick=function(){var blob=new Blob([JSON.stringify({version:1,items:items},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="my-watchlist-backup.json";a.click();URL.revokeObjectURL(a.href);};
 $("importBtn").onclick=function(){$("importFile").click();};
-$("importFile").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);var next=Array.isArray(d)?d:d.items;if(!Array.isArray(next)||!next.every(function(x){return x&&typeof x.title==="string"&&["Anime","Manga","Manhwa"].indexOf(x.type)>-1&&["Plan","Watching","Done"].indexOf(x.status)>-1;}))throw new Error("invalid");if(!confirm("Replace your watchlist with the backup containing "+next.length+" titles?"))return;items=next;save();render();alert("Backup imported.");}catch(e){alert("That file doesn't look like a valid watchlist backup.");}};r.readAsText(f);this.value="";};
+$("importFile").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);var next=Array.isArray(d)?d:d.items;if(!Array.isArray(next)||!next.every(function(x){return x&&typeof x.title==="string"&&["Anime","Manga","Manhwa"].indexOf(x.type)>-1&&["Plan","Watching","Done"].indexOf(x.status)>-1;}))throw new Error("invalid");if(!confirm("Replace your watchlist with the backup containing "+next.length+" titles?"))return;items=next.map(function(x){if(x.status==="Plan")x.status="Done";return x;});save();render();alert("Backup imported.");}catch(e){alert("That file doesn't look like a valid watchlist backup.");}};r.readAsText(f);this.value="";};
 </script>
 
 <script type="module">
@@ -309,7 +311,7 @@ onAuthStateChanged(auth,async user=>{
 uid=null;clearTimeout(writeTimer);menu.hidden=true;document.body.classList.add('locked');
 if(!user){window.items=[];try{localStorage.removeItem('watchlist-v1');localStorage.removeItem('watchlist-seed-v1');}catch(e){}acct.hidden=true;btn.hidden=false;gateMsg.textContent=GATE;setStatus('');window.render();return;}
 btn.hidden=true;acct.hidden=false;paint(user);setStatus('Loading your list…','busy');gateMsg.textContent='Loading your list…';
-try{const snap=await getDoc(doc(db,'watchlists',user.uid));window.items=(snap.exists()&&Array.isArray(snap.data().items))?snap.data().items:[];uid=user.uid;window.render();document.body.classList.remove('locked');setStatus('Synced to your account','ok');}
+try{const snap=await getDoc(doc(db,'watchlists',user.uid));window.items=(snap.exists()&&Array.isArray(snap.data().items))?snap.data().items:[];let migrated=false;window.items.forEach(item=>{if(item.status==='Plan'){item.status='Done';migrated=true;}});uid=user.uid;window.render();if(migrated)window.watchlistCloudSave(window.items);document.body.classList.remove('locked');setStatus('Synced to your account','ok');}
 catch(e){window.items=[];setStatus('No access','err');gateMsg.textContent='This account cannot open the list. Open the account menu, sign out, and use the right account.';console.error(e);}
 });
 </script>
