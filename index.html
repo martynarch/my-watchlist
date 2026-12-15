@@ -100,6 +100,11 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 .acctsync[data-k="busy"]::before{background:#d9a441}
 .acctsync[data-k="err"]::before{background:#e5646b}
 .signout{width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:transparent}
+.notice{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(560px,calc(100% - 32px));display:flex;align-items:center;gap:14px;padding:14px 16px;background:#222529;color:#f0f1f2;border:1px solid #454a52;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.5)}
+.notice[hidden]{display:none!important}
+.notice p{margin:0;flex:1;font-size:.92rem}
+.notice button{flex:none;background:#30343a;border:1px solid #4a5058;color:#f0f1f2;border-radius:10px;padding:8px 12px}
+@media(max-width:420px){.notice{align-items:flex-start}.notice p{font-size:.85rem}.notice button{padding:7px 10px}}
 </style>
 </head>
 <body class="locked">
@@ -124,6 +129,7 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 </div>
 <section id="gate"><p id="gateMsg">Sign in with your Google account to see your watchlist.</p></section>
 </main>
+<div class="notice" id="notice" role="status" hidden><p id="noticeText"></p><button type="button" id="noticeClose">Close</button></div>
 <button class="topbtn" id="topBtn" aria-label="Back to top" title="Back to top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 <script>
 var STATUSES=["Plan","Watching","Done"];
@@ -224,10 +230,12 @@ function updateTopBtn(){topBtn.classList.toggle("show",window.scrollY>320);}
 window.addEventListener("scroll",updateTopBtn,{passive:true});
 topBtn.onclick=function(){window.scrollTo({top:0,behavior:"smooth"});};
 updateTopBtn();
+function showNotice(message){$("noticeText").textContent=message;$("notice").hidden=false;}
+$("noticeClose").onclick=function(){$("notice").hidden=true;};
 function normalizeTitle(value){return (value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
 $("findPostersBtn").onclick=async function(){
   var button=this,missing=items.filter(function(i){return !i.poster;});
-  if(!missing.length){alert("Every title already has a poster.");return;}
+  if(!missing.length){showNotice("All titles already have posters.");return;}
   button.disabled=true;var added=0,checked=0;
   try{
     for(var i of missing){
@@ -242,7 +250,7 @@ $("findPostersBtn").onclick=async function(){
       await new Promise(function(resolve){setTimeout(resolve,350);});
     }
   }finally{save();render();button.disabled=false;button.textContent="Find missing posters";}
-  alert("Added posters to "+added+" of "+missing.length+" titles with exact catalog title matches. You can run this again later for titles that were not matched.");
+  showNotice(added?"Added posters to "+added+" of "+missing.length+" titles. Titles without an exact catalog match were left unchanged.":"No exact catalog matches were found for these "+missing.length+" titles, so nothing was changed.");
 };
 $("exportBtn").onclick=function(){var blob=new Blob([JSON.stringify({version:1,items:items},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="my-watchlist-backup.json";a.click();URL.revokeObjectURL(a.href);};
 $("importBtn").onclick=function(){$("importFile").click();};
