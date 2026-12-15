@@ -62,10 +62,14 @@ h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
 .tab[data-status="Watching"].on{background:#8fb4df;border-color:#8fb4df;color:#1b3552}
 .tab[data-status="Done"].on{background:#9fcfc5;border-color:#9fcfc5;color:#174d47}
 .item{position:relative;display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.poster-wrap{flex:none;width:72px;display:flex;flex-direction:column;align-items:center;gap:5px}
 .poster{flex:none;width:60px;height:86px;border-radius:10px;border:1px dashed var(--line);background:var(--bg) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.65rem;color:var(--muted);cursor:pointer}
 .info{flex:1;min-width:0}
 .name{font-weight:700;overflow-wrap:anywhere}
 .name mark{background:#f3d36a;color:#202327;border-radius:3px;padding:0 .04em}
+.edit-title{border:0;background:transparent;color:var(--muted);font-size:.72rem;padding:2px 5px;vertical-align:middle}
+.poster-change{width:100%;padding:4px 2px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--muted);font-size:.62rem;white-space:nowrap}
+.title-edit-input{width:100%;min-width:0;background:var(--bg);border:1px solid var(--accent);border-radius:7px;padding:4px 6px;color:var(--text);font:inherit;font-weight:700}
 .num{color:var(--accent);font-weight:800;margin-right:2px}
 .type{display:inline-block;margin-top:2px;font-size:.72rem;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:999px;padding:1px 9px;font-weight:600}
 .chip[data-status="Done"].on{background:#9fcfc5;color:#174d47}
@@ -100,6 +104,10 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 .acctsync[data-k="busy"]::before{background:#d9a441}
 .acctsync[data-k="err"]::before{background:#e5646b}
 .signout{width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:transparent}
+.image-viewer{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:24px}
+.image-viewer[hidden]{display:none!important}
+.image-viewer img{display:block;max-width:min(90vw,520px);max-height:82vh;object-fit:contain;border-radius:12px;box-shadow:0 16px 50px rgba(0,0,0,.6)}
+.image-viewer button{position:absolute;top:max(18px,env(safe-area-inset-top));right:18px;width:44px;height:44px;border-radius:50%;background:#222529;border:1px solid #555;color:#fff;font-size:1.35rem}
 .notice{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(560px,calc(100% - 32px));display:flex;align-items:center;gap:14px;padding:14px 16px;background:#222529;color:#f0f1f2;border:1px solid #454a52;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.5)}
 .notice[hidden]{display:none!important}
 .notice p{margin:0;flex:1;font-size:.92rem}
@@ -129,6 +137,7 @@ body.locked #app,body.locked #count,body.locked #searchBtn,body.locked #topBtn{d
 </div>
 <section id="gate"><p id="gateMsg">Sign in with your Google account to see your watchlist.</p></section>
 </main>
+<div class="image-viewer" id="imageViewer" hidden role="dialog" aria-modal="true" aria-label="Poster preview"><button type="button" id="imageViewerClose" aria-label="Close poster">✕</button><img id="imageViewerImage" alt="Poster preview"></div>
 <div class="notice" id="notice" role="status" hidden><p id="noticeText"></p><button type="button" id="noticeClose">Close</button></div>
 <button class="topbtn" id="topBtn" aria-label="Back to top" title="Back to top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 <script>
@@ -165,8 +174,14 @@ function render(){
   if(!shown.length){list.innerHTML='<div class="empty">'+(q?'Not in your list yet. Add it above.':'Nothing here yet. Add your first title above.')+'</div>';return;}
   shown.forEach(function(i,idx){
     var row=document.createElement("div");row.className="item";
-    row.innerHTML='<div class="poster"></div><div class="info"><div class="top"><div class="name"><span class="num">'+(ordered.indexOf(i)+1)+'.</span> <span class="titleText"></span></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
+    row.innerHTML='<div class="poster-wrap"><div class="poster"></div><button type="button" class="poster-change">'+(i.poster?'Change poster':'Add poster')+'</button></div><div class="info"><div class="top"><div class="name"><span class="num">'+(ordered.indexOf(i)+1)+'.</span> <span class="titleText"></span> <button type="button" class="edit-title" aria-label="Edit title">Edit</button></div><div class="meta"><span class="type" data-type="'+esc(i.type)+'">'+esc(i.type)+'</span><div class="note"></div></div></div></div>';
     setHighlightedTitle(row.querySelector(".titleText"),i.title,q);
+    row.querySelector(".edit-title").onclick=function(){
+      var name=row.querySelector(".name"),input=document.createElement("input");input.className="title-edit-input";input.value=i.title;input.maxLength=80;input.setAttribute("aria-label","Title name");
+      var num=name.querySelector(".num");name.innerHTML="";name.appendChild(num);name.appendChild(input);input.focus();input.select();var finished=false;
+      function finish(saveChange){if(finished)return;finished=true;var value=input.value.trim();if(saveChange&&value){i.title=value;save();}render();}
+      input.onkeydown=function(e){if(e.key==="Enter")finish(true);if(e.key==="Escape")finish(false);};input.onblur=function(){finish(true);};
+    };
     var chips=document.createElement("div");chips.className="chips";
     STATUSES.forEach(function(s){
       var c=document.createElement("button");var on=(s===i.status);
@@ -179,14 +194,18 @@ function render(){
     nt.onclick=function(){var ni=document.createElement("input");ni.value=i.note||"";ni.placeholder="e.g. Till season 2";ni.maxLength=80;ni.style.cssText="width:120px;margin-top:2px;background:var(--bg);border:1px solid var(--accent);border-radius:8px;padding:6px 8px;font-size:.8rem;outline:none";nt.replaceWith(ni);ni.focus();var fin=false;function commit(){if(fin)return;fin=true;i.note=ni.value.trim();save();render();}ni.onblur=commit;ni.onkeydown=function(e){if(e.key==="Enter")commit();};};
     var p=row.querySelector(".poster");
     var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.style.display="none";
-    if(i.poster){p.style.backgroundImage='url('+i.poster+')';p.style.border='none';}else{p.textContent="+ Poster";}
-    p.onclick=function(){inp.click();};
+    if(i.poster){p.style.backgroundImage='url('+i.poster+')';p.style.border='none';p.setAttribute("role","button");p.setAttribute("aria-label","View poster");}else{p.textContent="No poster";p.style.cursor="default";}
+    p.onclick=function(){if(!i.poster)return;$("imageViewerImage").src=i.poster;$("imageViewer").hidden=false;};
+    row.querySelector(".poster-change").onclick=function(){inp.click();};
     inp.onchange=function(){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var img=new Image();img.onload=function(){var c=document.createElement("canvas");c.width=120;c.height=172;var x=c.getContext("2d");var s=Math.max(120/img.width,172/img.height);var w=img.width*s,h=img.height*s;x.drawImage(img,(120-w)/2,(172-h)/2,w,h);i.poster=c.toDataURL("image/jpeg",0.8);save();render();};img.src=r.result;};r.readAsDataURL(f);};
     var del=document.createElement("button");del.className="del";del.textContent="✕";del.setAttribute("aria-label","Delete");
     del.onclick=function(){items=items.filter(function(x){return x!==i;});save();render();};
     row.appendChild(inp);row.appendChild(del);list.appendChild(row);
   });
 }
+$("imageViewerClose").onclick=function(){$("imageViewer").hidden=true;$("imageViewerImage").removeAttribute("src");};
+$("imageViewer").onclick=function(e){if(e.target===$("imageViewer"))$("imageViewerClose").click();};
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){$("imageViewer").hidden=true;$("imageViewerImage").removeAttribute("src");}});
 function openSearch(){$("searchbar").hidden=false;$("searchBtn").classList.add("on");$("search").focus();}
 function closeSearch(){$("search").value="";$("searchbar").hidden=true;$("searchBtn").classList.remove("on");render();}
 var posterRequest=0;
